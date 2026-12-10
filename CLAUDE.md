@@ -1,18 +1,13 @@
 # CLAUDE.md — ioBroker.homewizard
 
-> Gemeinsame ioBroker-Wissensbasis: `../CLAUDE.md` (lokal, nicht im Git). Standards dort, Projekt-Spezifisches hier.
-
 ## Projekt
 
 **ioBroker HomeWizard Adapter** — Echtzeit-Energiedaten via API v2 mit WebSocket-Push (~1/s).
 
-- **Version + Changelog:** current version in `io-package.json`; full internal dev history moved to `.claude/dev-history.md` (local, not auto-loaded). User-facing changelog: `README.md` + `io-package.json` news.
 - **GitHub:** https://github.com/krobipd/ioBroker.homewizard
 - **npm:** https://www.npmjs.com/package/iobroker.homewizard
 - **Repository PR:** ioBroker/ioBroker.repositories#5749
 - **Runtime-Deps:** `@iobroker/adapter-core`, `ws`, `bonjour-service`
-- **Test-Setup:** Tests unter `src/**/*.test.ts` via **vitest** (seit v0.8.0; vorher mocha+ts-node). `test/package.js` + `test/integration.js` bleiben mocha (`@iobroker/testing` ist mocha-only). Konfiguration `vitest.config.mts` (ESM-Endung, im ESLint-`allowDefaultProject`). `tsconfig.json` deckt seit 2026-09-08 auch `test/**` (Typprüfung der Testdateien, Flotten-Master) — `test/standards` steht deshalb NICHT in `allowDefaultProject`, typescript-eslint verweigert eine Datei in beidem. Admin-Untergrenze `>=8.0.11` — die Version, gegen die die CI die Einstellungsseite prüft
-- **`@types/node` + `@tsconfig/nodeXX` an `engines.node`-Min gekoppelt:** `^22.x` / `@tsconfig/node22` weil `engines.node: ">=22"`. Dependabot ignoriert Major-Bumps
 
 ## API v2 Referenz
 
@@ -67,7 +62,7 @@ src/lib/i18n.ts              → Type-safe wrappers for adapter-core I18n (tName
 17. **Jeder Geräte-String, der Objektname wird, läuft durch `sanitizeForLog`** — seit v0.14.0 der Produktname (L9), seit v0.17.0 auch der `type` eines externen Zählers (`external.<type>_<id>`-Kanal).
 18. **`errText` liefert IMMER einen String** — (seit v0.17.0, Flotten-Defekt) — Symbol → `String(sym)`, sonst `?? Object.prototype.toString.call(err)`; nie `undefined` aus `JSON.stringify`.
 19. **`HomeWizardApiError.errorCode` ist String oder `"unknown"`** — (seit v0.17.0) — gelesen werden `{error:{code,description}}` und flaches `{error:"…"}`; alles, was kein String ist, bleibt `"unknown"`, die Beschreibung fällt dann auf den Rohkörper zurück.
-20. **Die Verbindungs-Anzeigen beschreiben das GERÄT, nicht einen Transportweg** — (seit v0.18.0, ersetzt die alte Entscheidung 8) — `isDeviceOnline(conn) = wsAuthenticated || restHealthy` ist die EINZIGE Quelle für Geräte-Marker, `info.devices*` und den System-Poll-Filter; Reconnect, IP-Wiederfindung und Unstable-Erkennung hängen weiter an `wsAuthenticated`.
+20. **Die Verbindungs-Anzeigen beschreiben das GERÄT, nicht einen Transportweg** — (seit v0.18.0) — `isDeviceOnline(conn) = wsAuthenticated || restHealthy` ist die EINZIGE Quelle für Geräte-Marker, `info.devices*` und den System-Poll-Filter; Reconnect, IP-Wiederfindung und Unstable-Erkennung hängen weiter an `wsAuthenticated`.
 21. **Ein Update erreicht die Namen BESTEHENDER Anlagen** — (seit v0.18.0) — die sieben Manifest-Objekte bekommen in `onReady` je einen ausgeschriebenen `extendObject`-Aufruf (`ensureManifestObjects`); kein Schreibvorgang trägt `preserve` (seit v0.19.0), die zwei gerätegegebenen Namen werden aus dem aktuellen Gerätewert geschrieben; `product_name` ist fest, nie der App-Name.
 22. **`supportedMessages` wird GELÖSCHT, nicht auf `false` gesetzt** — (seit v0.18.0) — Auslöser der Einmal-Korrektur ist die bloße Existenz des Schlüssels, geschrieben wird `{ common: { supportedMessages: null } }` (die Liste ist eine Positivliste).
 23. **Adressen aus mDNS werden strenger geprüft als eine eingetippte** — (seit v0.18.0) — der mDNS-Weg nimmt nur `isLanDeviceIpv4` (10/8, 172.16/12, 192.168/16), der manuelle Pairing-Pfad `isAssignableDeviceIpv4`; CGNAT 100.64/10 gehört nicht dazu.
@@ -79,7 +74,7 @@ src/lib/i18n.ts              → Type-safe wrappers for adapter-core I18n (tName
 29. **Name und Firmware folgen dem Gerät im laufenden Betrieb** — (seit v0.18.2) — `syncDeviceInfo` (Erstverbindung + jeder zehnte System-Poll) führt `info.firmware` nach und den Namen nur, wenn die Firmware einen anderen `product_name` meldet; `firmware_version` ist optional.
 30. **`onStateChange` ist eine Tabelle, und der Knopf-Rückfall ist strukturell** — (seit v0.18.2) — `deviceCommands`: ein Eintrag ist entweder ein Knopf (wird immer auf `false` zurückgestellt) oder ein Wert-Datenpunkt (bestätigt den gesendeten Wert), nie beides.
 31. **Der Label-Nachzug überspringt, was dieser Start schon geschrieben hat** — (seit v0.18.2) — `refreshExistingNames` überspringt `createdIds`; ein Test für den Nachzug braucht deshalb einen NEUEN Prozess/`StateManager`.
-32. **Die `common.states`-Reparatur räumt einen übrig gebliebenen SCHLÜSSEL weg** — (Begründung korrigiert v0.18.2) — der Objektspeicher merged tief (`node.extend(true, …)`) und entfernt keinen Schlüssel; nur dafür schreibt die Reparatur vollständig per `setObjectAsync`.
+32. **Die `common.states`-Reparatur räumt einen übrig gebliebenen SCHLÜSSEL weg** — der Objektspeicher merged tief (`node.extend(true, …)`) und entfernt keinen Schlüssel; nur dafür schreibt die Reparatur vollständig per `setObjectAsync`.
 33. **Der Kanalname eines externen Zählers ist übersetzt** — (seit v0.18.2) — der `type` kommt aus einer geschlossenen API-Liste und wird übersetzt; nur ein Typ außerhalb der Liste wird mit dem Rohwert (CR/LF-Strip) benannt, ohne `preserve`.
 34. **Jeder Datenpunkt hat eine Beschreibung oder einen begründeten Verzicht** — (seit v0.18.2) — die Entscheidung steht in `test/self-explaining.json` und wird von Gate D08 gegen `test/objects.inventory.json` geprüft; D08 prüft „entschieden“, nicht „gut“.
 35. **Die IP-Wiederfindung kennt KEINEN In-Flight-Guard** — (seit v0.19.0) — kein `recovering`-Feld: die mDNS-Antwort kommt je Browser-Lauf nur einmal und fiel in das Fenster des hängenden Sockets; seit v0.20.0 teilen Wiederfindung und Kopplung EINEN Browser, eine neue Anfrage startet ihn neu.
@@ -92,7 +87,7 @@ src/lib/i18n.ts              → Type-safe wrappers for adapter-core I18n (tName
 42. **Jedes Gerät bekommt nur die Steuerungen, die sein Typ laut Doku hat** (seit v0.20.0) — kWh-Zähler ohne Identify und ohne LED-Helligkeit (alte Objekte werden gelöscht UND in `removedIds` vermerkt, sonst belebt der Label-Nachzug sie wieder — DD38), Plug-In Battery ohne Reboot, ohne `/api/batteries`-Abfrage und ohne `batteries`-Thema (`supportsIdentify`, `supportsStatusLed`, `servesBatteryGroup`).
 43. **Jede Instanz koppelt unter eigenem Nutzernamen `local/iobroker_<host>_<instance>`** (seit v0.20.0) — gespeichert in `native.userName`; beim Neu-Koppeln wird ein abweichender alter Nutzer mit SEINEM alten Token gelöscht, nie mit dem neuen.
 44. **Ein Kopplungs-Token wird nur widerrufen, solange das Gerät nicht gespeichert ist** (seit v0.20.0) — danach verzögert ein Fehler nur die Datenpunkte; ein Durchlauf endet nach jedem `await`, wenn das Fenster zu ist, und das Fenster schließt mit seinem Ergebnis auf info.
-45. **Ein Gerät, das nicht antwortet (NETWORK, TIMEOUT), loggt auf debug; nur ein gewarnter Fehler bekommt „connection restored“** (seit v0.20.0) — Flottenregel „offline ist ein Zustand“ (2026-09-22), ersetzt das warn-einmal-Muster aus v0.7.3.
+45. **Ein Gerät, das nicht antwortet (NETWORK, TIMEOUT), loggt auf debug; nur ein gewarnter Fehler bekommt „connection restored“** (seit v0.20.0) — Flottenregel „offline ist ein Zustand“ (2026-09-22).
 
 _Beleg, Messung und Verlauf jeder Nummer wörtlich in `.claude/dev-history.md` — 1–40 im Eintrag „2026-09-27 — Design-Entscheidungen 1–40: Belege aus CLAUDE.md verlegt“, 41–45 im Eintrag „2026-09-24 — v0.20.0: Belege zu DD41–45“._
 
@@ -164,8 +159,7 @@ Schreibvorgänge hineinzulesen (eine feste Pause ist am Mac kalibriert, nicht am
 Liste per `ls`; `_all` und `_regression_*` sind AGGREGAT-Module, die die zwei Basistabellen dynamisch
 laden — nie als statische Tabelle überschreiben). Gate D09 prüft trocken, dass jede Nadel noch genau
 einmal trifft. ⚠️ **Ein Umbau verwaist Nadeln, ohne dass ein Gate rot wird** — die Regel gilt dann
-still als geprüft. Beim v0.18.2-Umbau traf das 23 Nadeln (ausgelagerte Dateien, inline gezogene
-Hilfsfunktion, acht `endsWith`-Zweige zur Tabelle verschmolzen). Nachziehen heißt: gleiche Regel,
+still als geprüft. Nachziehen heißt: gleiche Regel,
 neue Stelle — **niemals `build_mutations.py` blind neu laufen lassen**, es liest die Nadel
 zeilengenau aus der heutigen Quelle und schreibt grüne Nadeln auf falschen Code. `--check` grün
 beweist nur, dass die Nadel existiert; dass sie die Regel TRIFFT, beweist erst der echte Lauf.
@@ -181,16 +175,4 @@ Plan: ihre zeilen-entfernenden Mutationen kann der Generator nicht ausdrücken, 
 Variant A wie hassemu — Single-Instance, Multi-Device, daher reicht ein global gelesener `systemLang`.
 
 - `lib/i18n.ts` — Type-safe wrapper with `I18nKey` derived from `admin/i18n/en.json`. `tName(key)` returns `I18n.getTranslatedObject(key)`. Compile-time safety against typos.
-- `../scripts/sync-iopackage-from-i18n.py` — hält `io-package.json:instanceObjects` deterministisch synchron mit `admin/i18n` (zentral, single-source-of-truth).
 - `main.ts:onReady` liest `system.config.language` einmalig in `this.systemLang`. Sprachwechsel im Admin braucht Adapter-Restart — akzeptabel (User wechselt nicht regelmäßig).
-
-## Befehle
-
-```bash
-npm run build        # Production (esbuild via @iobroker/adapter-dev)
-npm run check        # tsc --noEmit type-check
-npm test             # vitest run + mocha package tests
-npm run coverage     # vitest --coverage
-npm run lint         # ESLint + Prettier
-npm run test:inventory  # Objekt-Inventar aus Fixtures (build davor!)
-```
